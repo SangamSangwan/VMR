@@ -12,7 +12,10 @@ from src.features.clip_extractor import ClipEmbedder
 from src.retrieval.coarse_retrieval import cosine_topk, merge_adjacent_candidates
 from src.grounding.model import MomentDETRLite
 from src.grounding_anchor.model_v2 import EnhancedAnchorGroundingHead
-from benchmark_fusion import iou_1d
+def iou_1d(pred, gt):
+    inter = max(0.0, min(pred[1], gt[1]) - max(pred[0], gt[0]))
+    union = max(pred[1], gt[1]) - min(pred[0], gt[0])
+    return inter / union if union > 0 else 0.0
 
 
 def main():
