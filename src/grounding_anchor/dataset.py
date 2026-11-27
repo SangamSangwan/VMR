@@ -74,26 +74,75 @@ POS_IOU_THRESH = 0.5
 
 class AnchorGroundingDataset(Dataset):
     def __init__(self, jsonl_path: str, feature_dir: str, embedder: ClipEmbedder = None,
-                 context_pad_sec: float = CONTEXT_PAD_SEC):
+                 context_pad_sec: float = CONTEXT_PAD_SEC,
+                 model_name: str = "ViT-B-32", pretrained: str = "openai",
+                 long_mix_prob: float = 0.0, max_long_pad_sec: float = 45.0):
         self.items = [json.loads(l) for l in open(jsonl_path)]
         self.feature_dir = feature_dir
         self.context_pad_sec = context_pad_sec
-        self.embedder = embedder or ClipEmbedder()
+        self.embedder = embedder or ClipEmbedder(model_name=model_name, pretrained=pretrained)
+        self.long_mix_prob = long_mix_prob
+        self.max_long_pad_sec = max_long_pad_sec
+        self._feat_cache = {}
+        self._all_vids = list({it["vid"] for it in self.items})
+
+    def _get_feats(self, vid: str):
+        if vid not in self._feat_cache:
+            self._feat_cache[vid] = _load_video_features(self.feature_dir, vid)
+        return self._feat_cache[vid]
 
     def __len__(self):
         return len(self.items)
 
     def __getitem__(self, idx):
         item = self.items[idx]
-        clip_feats_full, window_bounds_full = _load_video_features(self.feature_dir, item["vid"])
+        vid = item["vid"]
+        clip_feats_full, window_bounds_full = self._get_feats(vid)
 
         query_feat = torch.from_numpy(self.embedder.embed_text(item["query"])).float()
         gt_start, gt_end = item["relevant_windows"][0]
 
+        if self.long_mix_prob > 0.0 and random.random() < self.long_mix_prob and len(self._all_vids) > 3:
+            # Concatenate 1-2 distractor clips before and/or after the target video
+            # so the model learns to localize moments amidst unrelated temporal context.
+            n_pre = random.randint(0, 2)
+            n_post = random.randint(1 if n_pre == 0 else 0, 2)
+            distractors = random.sample([v for v in self._all_vids if v != vid], k=min(n_pre + n_post, len(self._all_vids) - 1))
+
+            parts_e, parts_b = [], []
+            offset = 0.0
+            for dvid in distractors[:n_pre]:
+                de, db = self._get_feats(dvid)
+                if len(db) == 0:
+                    continue
+                parts_e.append(de)
+                parts_b.append(db + offset)
+                offset += float(db[-1, 1])
+
+            gt_start = gt_start + offset
+            gt_end = gt_end + offset
+            parts_e.append(clip_feats_full)
+            parts_b.append(window_bounds_full + offset)
+            offset += float(window_bounds_full[-1, 1])
+
+            for dvid in distractors[n_pre:]:
+                de, db = self._get_feats(dvid)
+                if len(db) == 0:
+                    continue
+                parts_e.append(de)
+                parts_b.append(db + offset)
+                offset += float(db[-1, 1])
+
+            clip_feats_full = np.concatenate(parts_e, axis=0)
+            window_bounds_full = np.concatenate(parts_b, axis=0)
+            max_pad = self.max_long_pad_sec
+        else:
+            max_pad = MAX_PAD_SEC
+
         video_start = window_bounds_full[0, 0]
         video_end = window_bounds_full[-1, 1]
-        front_pad = random.uniform(MIN_PAD_SEC, MAX_PAD_SEC)
-        back_pad = random.uniform(MIN_PAD_SEC, MAX_PAD_SEC)
+        front_pad = random.uniform(MIN_PAD_SEC, max_pad)
+        back_pad = random.uniform(MIN_PAD_SEC, max_pad)
         ctx_start = max(video_start, gt_start - front_pad)
         ctx_end = min(video_end, gt_end + back_pad)
 

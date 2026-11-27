@@ -17,7 +17,7 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from serving.schemas import SearchResponse, MomentOut
-from src.pipeline import MomentRetrievalPipeline
+from src.pipeline import MomentRetrievalPipeline, resolve_default_checkpoints, resolve_reranker_ckpt
 
 app = FastAPI(title="Video Moment Retrieval API")
 
@@ -28,9 +28,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# load once at startup; pass a trained checkpoint path once you have one
-GROUNDING_CKPT = os.environ.get("GROUNDING_CKPT")  # None -> coarse-only fallback
-pipeline = MomentRetrievalPipeline(grounding_ckpt=GROUNDING_CKPT)
+# load once at startup — auto-picks best Anchor v3 + DETR blend + Stage1Adapter + SpanReranker
+GROUNDING_CKPT, DETR_CKPT = resolve_default_checkpoints()
+RERANKER_CKPT = resolve_reranker_ckpt()
+pipeline = MomentRetrievalPipeline(
+    grounding_ckpt=GROUNDING_CKPT,
+    detr_ckpt=DETR_CKPT,
+    reranker_ckpt=RERANKER_CKPT,
+    rerank_weight=0.3,
+)
 
 
 @app.get("/health")

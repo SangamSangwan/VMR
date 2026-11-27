@@ -15,14 +15,43 @@ class Candidate:
     score: float
 
 
+def smooth_scores(scores: np.ndarray, kernel_size: int = 3) -> np.ndarray:
+    """Apply a normalized 1D moving-average filter so single-window noise
+    does not outweigh sustained matching segments in long videos."""
+    if kernel_size <= 1 or len(scores) < kernel_size:
+        return scores
+    pad = kernel_size // 2
+    padded = np.pad(scores, pad_width=pad, mode="edge")
+    kernel = np.ones(kernel_size, dtype=scores.dtype) / kernel_size
+    smoothed = np.convolve(padded, kernel, mode="valid")
+    return smoothed[: len(scores)]
+
+
+def compute_scaled_top_k(
+    num_windows: int,
+    base_k: int = 5,
+    max_k: int = 60,
+    ratio: float = 0.15,
+) -> int:
+    """Scale Stage-1 candidate count with video length while preserving
+    short-clip behavior."""
+    if num_windows <= 0:
+        return 0
+    if num_windows <= base_k * 2:
+        return min(base_k, max(1, num_windows // 2))
+    return min(max_k, max(base_k, int(round(num_windows * ratio))))
+
+
 def cosine_topk(
     window_embeddings: np.ndarray,  # (N, D), L2-normalized
     query_embedding: np.ndarray,    # (D,), L2-normalized
     window_bounds: np.ndarray,      # (N, 2) [start_sec, end_sec]
     top_k: int = 5,
+    smooth_kernel: int = 1,
 ) -> List[Candidate]:
     sims = window_embeddings @ query_embedding  # (N,) cosine sim since both are normalized
-    order = np.argsort(-sims)[:top_k]
+    ranked_sims = smooth_scores(sims, kernel_size=smooth_kernel)
+    order = np.argsort(-ranked_sims)[:top_k]
     return [
         Candidate(
             start_sec=float(window_bounds[i, 0]),
