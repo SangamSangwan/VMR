@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>seek</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:      #f0ede6;
+    --surface: #faf9f6;
+    --border:  #dedad0;
+    --muted:   #9e998e;
+    --text:    #1a1a18;
+    --accent:  #1a1a18;
+    --danger:  #c0392b;
+    --radius:  6px;
+    --mono:    'Courier New', Courier, monospace;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* ── layout ── */
+  .shell {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 60px 24px 120px;
+  }
+
+  /* ── header ── */
+  header { margin-bottom: 52px; }
+  h1 {
+    font-size: 2.4rem;
+    font-weight: 300;
+    letter-spacing: .22em;
+    text-transform: lowercase;
+    color: var(--text);
+  }
+  .tagline {
+    margin-top: 4px;
+    font-size: .78rem;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  /* ── upload zone ── */
+  .drop-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 36px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: var(--surface);
+    position: relative;
+  }
+  .drop-zone:hover, .drop-zone.over {
+    border-color: var(--accent);
+    background: #fff;
+  }
+  .drop-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .drop-icon {
+    font-size: 1.6rem;
+    margin-bottom: 10px;
+    opacity: .45;
+    pointer-events: none;
+  }
+  .drop-label {
+    font-size: .82rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .drop-label strong { color: var(--text); font-weight: 500; }
+  .file-name {
+    margin-top: 14px;
+    font-size: .82rem;
+    color: var(--muted);
+    font-family: var(--mono);
+    min-height: 1.2em;
+  }
+  .file-name.ready { color: #3a8c5c; }
+
+  /* ── upload progress ── */
+  .progress-wrap {
+    height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width .2s;
+  }
+
+  /* ── form fields ── */
+  .field { margin-top: 28px; }
+  label {
+    display: block;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    font-size: .93rem;
+    resize: vertical;
+    min-height: 72px;
+    transition: border-color .15s;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); background: #fff; }
+  textarea::placeholder { color: #bab6aa; }
+
+  /* ── action button ── */
+  .btn {
+    display: block;
+    width: 100%;
+    margin-top: 24px;
+    padding: 14px 0;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: inherit;
+    font-size: .88rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  .btn:disabled { opacity: .38; cursor: default; }
+  .btn:hover:not(:disabled) { opacity: .82; }
+
+  /* ── status bar ── */
+  .status-wrap {
+    margin-top: 32px;
+    display: none;
+  }
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: .82rem;
+    color: var(--muted);
+  }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .elapsed { font-family: var(--mono); font-size: .78rem; color: var(--muted); }
+
+  /* ── divider ── */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 36px 0;
+  }
+
+  /* ── results ── */
+  #results { display: none; }
+  .results-header {
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 14px;
+  }
+  .card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 12px;
+  }
+  .card-rank {
+    font-size: .7rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .card-time {
+    font-family: var(--mono);
+    font-size: .95rem;
+    font-weight: 500;
+    letter-spacing: .02em;
+  }
+  .card-score {
+    font-size: .78rem;
+    color: var(--muted);
+    flex-shrink: 0;
+    font-family: var(--mono);
+  }
+
+  /* score bar */
+  .score-bar-wrap {
+    height: 3px;
+    background: var(--border);
+    border-radius: 3px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .score-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width .6s ease;
+  }
+
+  /* video player */
+  .clip-player {
+    width: 100%;
+    border-radius: 4px;
+    display: block;
+    margin-top: 2px;
+    background: #000;
+    max-height: 320px;
+    outline: none;
+  }
+
+  /* timestamp-only fallback */
+  .ts-only {
+    font-size: .82rem;
+    color: var(--muted);
+    padding: 10px 0 2px;
+  }
+
+  /* ── error box ── */
+  .error-box {
+    background: #fdf3f2;
+    border: 1.5px solid #f5c6c2;
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    font-size: .84rem;
+    color: var(--danger);
+    display: none;
+    margin-top: 20px;
+  }
+
+  /* ── footer ── */
+  footer {
+    margin-top: 72px;
+    font-size: .72rem;
+    color: var(--muted);
+    letter-spacing: .06em;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <h1>seek</h1>
+    <p class="tagline">video moment retrieval</p>
+  </header>
+
+  <!-- Upload -->
+  <div class="drop-zone" id="dropZone">
+    <input type="file" id="fileInput" accept="video/*">
+    <div class="drop-icon">▤</div>
+    <div class="drop-label"><strong>drop a video</strong> or click to browse</div>
+  </div>
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+  <div class="file-name" id="fileName"></div>
+
+  <!-- Query -->
+  <div class="field">
+    <label for="queryInput">what are you looking for?</label>
+    <textarea id="queryInput" placeholder="e.g. person picks up a red object" rows="3"></textarea>
+  </div>
+
+  <!-- Submit -->
+  <button class="btn" id="searchBtn" disabled>search</button>
+
+  <!-- Status -->
+  <div class="status-wrap" id="statusWrap">
+    <div class="status-row">
+      <div class="spinner" id="spinner"></div>
+      <span id="statusText">uploading…</span>
+      <span class="elapsed" id="elapsedText"></span>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- Results -->
+  <div id="results">
+    <hr class="divider">
+    <div class="results-header" id="resultsHeader"></div>
+    <div id="resultsList"></div>
+  </div>
+
+  <footer>local · no data leaves this machine</footer>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ── state ──
+  let videoId   = null;
+  let jobId     = null;
+  let pollTimer = null;
+  let startedAt = null;
+  let elapsedTimer = null;
+
+  // ── elements ──
+  const dropZone    = document.getElementById('dropZone');
+  const fileInput   = document.getElementById('fileInput');
+  const fileName    = document.getElementById('fileName');
+  const progressWrap= document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const queryInput  = document.getElementById('queryInput');
+  const searchBtn   = document.getElementById('searchBtn');
+  const statusWrap  = document.getElementById('statusWrap');
+  const statusText  = document.getElementById('statusText');
+  const elapsedText = document.getElementById('elapsedText');
+  const spinner     = document.getElementById('spinner');
+  const errorBox    = document.getElementById('errorBox');
+  const results     = document.getElementById('results');
+  const resultsHeader = document.getElementById('resultsHeader');
+  const resultsList = document.getElementById('resultsList');
+
+  // ── drag & drop ──
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  // ── query input ──
+  queryInput.addEventListener('input', checkReady);
+
+  // ── submit ──
+  searchBtn.addEventListener('click', doSearch);
+
+  // ── helpers ──
+  function checkReady() {
+    searchBtn.disabled = !(videoId && queryInput.value.trim());
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = 'block';
+  }
+
+  function clearError() {
+    errorBox.style.display = 'none';
+    errorBox.textContent = '';
+  }
+
+  function setStatus(msg, spinning) {
+    statusWrap.style.display = 'flex';
+    statusText.textContent = msg;
+    spinner.style.display = spinning ? 'block' : 'none';
+  }
+
+  function startElapsed() {
+    startedAt = Date.now();
+    clearInterval(elapsedTimer);
+    elapsedTimer = setInterval(() => {
+      const s = Math.floor((Date.now() - startedAt) / 1000);
+      elapsedText.textContent = s + 's';
+    }, 1000);
+  }
+
+  function stopElapsed() {
+    clearInterval(elapsedTimer);
+    elapsedText.textContent = '';
+  }
+
+  // ── upload ──
+  function handleFile(file) {
+    videoId = null;
+    clearError();
+    results.style.display = 'none';
+    resultsList.innerHTML = '';
+    fileName.textContent = '';
+    fileName.className = 'file-name';
+    checkReady();
+
+    // show progress
+    progressWrap.style.display = 'block';
+    progressBar.style.width = '0%';
+    setStatus('uploading…', true);
+    startElapsed();
+
+    const fd = new FormData();
+    fd.append('file', file);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+
+    xhr.upload.addEventListener('progress', e => {
+      if (e.lengthComputable) {
+        progressBar.style.width = Math.round(e.loaded / e.total * 100) + '%';
+      }
+    });
+
+    xhr.addEventListener('load', () => {
+      progressWrap.style.display = 'none';
+      stopElapsed();
+      if (xhr.status === 200) {
+        const data = JSON.parse(xhr.responseText);
+        videoId = data.video_id;
+        fileName.textContent = '✓ ' + (data.filename || file.name);
+        fileName.className = 'file-name ready';
+        statusWrap.style.display = 'none';
+        checkReady();
+      } else {
+        showError('Upload failed (' + xhr.status + '). Please try again.');
+        statusWrap.style.display = 'none';
+      }
+    });
+
+    xhr.addEventListener('error', () => {
+      progressWrap.style.display = 'none';
+      stopElapsed();
+      showError('Upload failed — is the server running?');
+      statusWrap.style.display = 'none';
+    });
+
+    xhr.send(fd);
+  }
+
+  // ── search ──
+  function doSearch() {
+    if (!videoId || !queryInput.value.trim()) return;
+    clearError();
+    results.style.display = 'none';
+    resultsList.innerHTML = '';
+    searchBtn.disabled = true;
+    setStatus('starting pipeline…', true);
+    startElapsed();
+
+    const fd = new FormData();
+    fd.append('video_id', videoId);
+    fd.append('query', queryInput.value.trim());
+
+    fetch('/api/search', { method: 'POST', body: fd })
+      .then(r => r.json())
+      .then(data => {
+        jobId = data.job_id;
+        setStatus('processing… (long videos take 2–3 min)', true);
+        pollTimer = setInterval(pollStatus, 2000);
+      })
+      .catch(() => {
+        showError('Could not start search — is the server running?');
+        searchBtn.disabled = false;
+        stopElapsed();
+        statusWrap.style.display = 'none';
+      });
+  }
+
+  // ── polling ──
+  function pollStatus() {
+    if (!jobId) return;
+    fetch('/api/status/' + jobId)
+      .then(r => r.json())
+      .then(data => {
+        if (data.status === 'done') {
+          clearInterval(pollTimer);
+          stopElapsed();
+          statusWrap.style.display = 'none';
+          searchBtn.disabled = false;
+          renderResults(data);
+        } else if (data.status === 'error') {
+          clearInterval(pollTimer);
+          stopElapsed();
+          statusWrap.style.display = 'none';
+          searchBtn.disabled = false;
+          showError('Pipeline error: ' + (data.error || 'unknown'));
+        }
+        // else still running — keep polling
+      })
+      .catch(() => {/* ignore transient fetch errors during long processing */});
+  }
+
+  // ── render ──
+  function renderResults(data) {
+    const list = data.results || [];
+    results.style.display = 'block';
+
+    const elapsed = data.elapsed ? (' · ' + data.elapsed + 's') : '';
+    resultsHeader.textContent =
+      list.length
+        ? list.length + ' moment' + (list.length > 1 ? 's' : '') + ' found' + elapsed
+        : 'no moments found';
+
+    resultsList.innerHTML = '';
+    if (!list.length) return;
+
+    // normalize scores for the bar (relative to top result)
+    const maxScore = Math.max(...list.map(r => r.score));
+
+    list.forEach(r => {
+      const card = document.createElement('div');
+      card.className = 'result-card';
+
+      const pct = maxScore > 0 ? Math.round(r.score / maxScore * 100) : 0;
+
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="card-rank">#${r.rank}</span>
+          <span class="card-time">${r.start_fmt} – ${r.end_fmt}</span>
+          <span class="card-score">${(r.score * 100).toFixed(1)}%</span>
+        </div>
+        <div class="score-bar-wrap">
+          <div class="score-bar" style="width:0%" data-pct="${pct}"></div>
+        </div>
+        ${r.clip_url
+          ? `<video class="clip-player" controls preload="metadata" src="${r.clip_url}"></video>`
+          : `<div class="ts-only">clip unavailable — timestamps above</div>`
+        }
+      `;
+      resultsList.appendChild(card);
+
+      // animate score bar after paint
+      requestAnimationFrame(() => {
+        const bar = card.querySelector('.score-bar');
+        if (bar) bar.style.width = bar.dataset.pct + '%';
+      });
+    });
+  }
+
+})();
+</script>
+</body>
+</html>
