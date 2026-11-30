@@ -79,3 +79,6 @@ class MomentDETRLite(nn.Module):
         c_sec = window_start_sec + center * dur
         w_sec = width * dur
         return c_sec - w_sec / 2, c_sec + w_sec / 2
+
+
+BoundaryCrossChecker = MomentDETRLite

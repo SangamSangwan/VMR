@@ -94,3 +94,6 @@ class TemporalAttnAnchorGroundingHead(EnhancedAnchorGroundingHead):
 
         return centers, widths, scores
 
+
+TemporalSpanLocalizer = TemporalAttnAnchorGroundingHead
+

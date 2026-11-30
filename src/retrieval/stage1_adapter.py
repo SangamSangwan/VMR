@@ -226,3 +226,6 @@ if __name__ == "__main__":
     ap.add_argument("--ckpt_dir", default="checkpoints")
     train_adapter(ap.parse_args())
 
+
+CoarseWindowRetriever = ContrastiveStage1Adapter
+

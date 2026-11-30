@@ -36,20 +36,109 @@
   }
 
   /* ── header ── */
-  header { margin-bottom: 52px; }
+  header {
+    margin-bottom: 40px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
   h1 {
-    font-size: 2.4rem;
+    font-size: 2.3rem;
     font-weight: 300;
     letter-spacing: .22em;
     text-transform: lowercase;
     color: var(--text);
+    line-height: 1.1;
   }
   .tagline {
-    margin-top: 4px;
+    margin-top: 6px;
+    font-size: .74rem;
+    color: var(--muted);
+    letter-spacing: .09em;
+    text-transform: uppercase;
+  }
+
+  /* ── pipeline flowchart ── */
+  details.notes {
+    margin-top: 28px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  details.notes summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 11px 16px;
+    font-size: .74rem;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    user-select: none;
+  }
+  details.notes summary::-webkit-details-marker { display: none; }
+  details.notes summary::after {
+    content: '+';
+    font-family: var(--mono);
+    font-size: .9rem;
+    color: var(--muted);
+  }
+  details.notes[open] summary::after { content: '−'; }
+  details.notes[open] summary {
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+  .flow-wrap {
+    padding: 18px 18px 16px;
+  }
+  .flow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .flow-node {
+    width: 100%;
+    max-width: 440px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 9px 14px;
+    text-align: center;
+  }
+  .flow-node .fn-title {
+    font-size: .8rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .flow-node .fn-sub {
+    font-family: var(--mono);
+    font-size: .7rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .flow-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    width: 100%;
+    max-width: 440px;
+  }
+  .flow-arrow {
+    font-family: var(--mono);
     font-size: .78rem;
     color: var(--muted);
-    letter-spacing: .08em;
-    text-transform: uppercase;
+    line-height: 1.35;
+    padding: 2px 0;
+  }
+  .flow-note {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: .76rem;
+    color: var(--muted);
+    text-align: center;
   }
 
   /* ── upload zone ── */
@@ -200,7 +289,9 @@
     border-radius: var(--radius);
     padding: 18px 20px;
     margin-bottom: 14px;
+    transition: border-color .15s;
   }
+  .result-card:hover { border-color: #c9c4b8; }
   .card-top {
     display: flex;
     align-items: baseline;
@@ -221,11 +312,18 @@
     font-weight: 500;
     letter-spacing: .02em;
   }
+  .card-dur {
+    font-size: .76rem;
+    font-weight: 400;
+    color: var(--muted);
+    margin-left: 6px;
+  }
   .card-score {
-    font-size: .78rem;
+    font-size: .76rem;
     color: var(--muted);
     flex-shrink: 0;
     font-family: var(--mono);
+    cursor: help;
   }
 
   /* score bar */
@@ -330,7 +428,52 @@
     <div id="resultsList"></div>
   </div>
 
-  <footer>local · no data leaves this machine</footer>
+  <!-- Pipeline Flowchart -->
+  <details class="notes">
+    <summary>pipeline flow</summary>
+    <div class="flow-wrap">
+      <div class="flow">
+        <div class="flow-node">
+          <div class="fn-title">Frame &amp; Text Encoder</div>
+          <div class="fn-sub">CLIP ViT-B-32 · 7.5s windows + query</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node">
+          <div class="fn-title">Coarse Window Retriever</div>
+          <div class="fn-sub">scores all windows · merges top regions (±5s)</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-split">
+          <div class="flow-node">
+            <div class="fn-title">Temporal Span Localizer</div>
+            <div class="fn-sub">BiGRU + Self-Attention</div>
+          </div>
+          <div class="flow-node">
+            <div class="fn-title">Boundary Cross-Checker</div>
+            <div class="fn-sub">DETR · second-opinion span</div>
+          </div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node">
+          <div class="fn-title">Agreement Check (IoU ≥ 0.6)</div>
+          <div class="fn-sub">yes → average both · no (&lt; 0.6) → keep Temporal Span Localizer</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node">
+          <div class="fn-title">Candidate Span Reranker</div>
+          <div class="fn-sub">Cross-Attention · compares top spans side-by-side</div>
+        </div>
+        <div class="flow-arrow">↓</div>
+        <div class="flow-node">
+          <div class="fn-title">Clip Cutter</div>
+          <div class="fn-sub">ffmpeg · ranked clips + timestamps + score</div>
+        </div>
+      </div>
+      <div class="flow-note">
+        score % = relative rank strength within this video
+      </div>
+    </div>
+  </details>
 
 </div>
 
@@ -450,7 +593,8 @@
       if (xhr.status === 200) {
         const data = JSON.parse(xhr.responseText);
         videoId = data.video_id;
-        fileName.textContent = '✓ ' + (data.filename || file.name);
+        const mb = file.size ? ' (' + (file.size / (1024 * 1024)).toFixed(1) + ' MB)' : '';
+        fileName.textContent = '✓ ' + (data.filename || file.name) + mb;
         fileName.className = 'file-name ready';
         statusWrap.style.display = 'none';
         checkReady();
@@ -545,12 +689,13 @@
       card.className = 'result-card';
 
       const pct = maxScore > 0 ? Math.round(r.score / maxScore * 100) : 0;
+      const dur = Math.max(0, r.end_sec - r.start_sec).toFixed(1);
 
       card.innerHTML = `
         <div class="card-top">
           <span class="card-rank">#${r.rank}</span>
-          <span class="card-time">${r.start_fmt} – ${r.end_fmt}</span>
-          <span class="card-score">${(r.score * 100).toFixed(1)}%</span>
+          <span class="card-time">${r.start_fmt} – ${r.end_fmt}<span class="card-dur">(${dur}s)</span></span>
+          <span class="card-score" title="Relative ranking confidence across candidates in this video">score ${(r.score * 100).toFixed(1)}%</span>
         </div>
         <div class="score-bar-wrap">
           <div class="score-bar" style="width:0%" data-pct="${pct}"></div>

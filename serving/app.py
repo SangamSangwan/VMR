@@ -28,7 +28,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# load once at startup — auto-picks best Anchor v3 + DETR blend + Stage1Adapter + SpanReranker
+# load once at startup — auto-picks Temporal Span Localizer + Boundary Cross-Checker + Coarse Window Retriever + Candidate Span Reranker
 GROUNDING_CKPT, DETR_CKPT = resolve_default_checkpoints()
 RERANKER_CKPT = resolve_reranker_ckpt()
 pipeline = MomentRetrievalPipeline(

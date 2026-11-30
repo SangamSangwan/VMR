@@ -322,3 +322,6 @@ if __name__ == "__main__":
     ap.add_argument("--ckpt_dir", default="checkpoints")
     train_reranker(ap.parse_args())
 
+
+CandidateSpanReranker = SpanCrossReranker
+
