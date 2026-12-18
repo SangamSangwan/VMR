@@ -1,0 +1,28 @@
+{
+  "train": {
+    "records": 12408,
+    "unique_videos": 5338,
+    "moment_mean": 8.3,
+    "moment_median": 7.4,
+    "moment_min": -25.0,
+    "moment_max": 80.8,
+    "query_words_mean": 6.21,
+    "query_words_min": 2,
+    "query_words_max": 10,
+    "missing": 0,
+    "duplicates": 0
+  },
+  "test": {
+    "records": 3720,
+    "unique_videos": 1334,
+    "moment_mean": 7.97,
+    "moment_median": 7.1,
+    "moment_min": 2.5,
+    "moment_max": 24.3,
+    "query_words_mean": 6.23,
+    "query_words_min": 2,
+    "query_words_max": 10,
+    "missing": 0,
+    "duplicates": 0
+  }
+}
